@@ -71,7 +71,7 @@ rustup update stable
 ### 3. Build and install
 
 ```sh
-git clone <this-repo> CosmoBGRadiosPlayer
+git clone https://github.com/donjordano/CosmoBGRadiosPlayer.git
 cd CosmoBGRadiosPlayer
 cargo build --release
 
