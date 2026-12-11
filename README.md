@@ -56,28 +56,22 @@ The stream addresses and song data are the same ones the stations' own websites 
 
 Tested on **Pop!_OS 24.04 with COSMIC** (Wayland). It should work on any distro running the COSMIC desktop.
 
-Pick **A** (quick) or **B** (build it yourself), then [add it to the panel](#add-it-to-the-panel).
+Pick **A** (one command, does everything) or **B** (build it yourself, then [add it to the panel](#add-it-to-the-panel)).
 
-### A. Download the binary
+### A. One-line install (recommended)
 
-For **x86_64 Pop!_OS / Ubuntu 24.04 or newer** (needs glibc 2.39+). Grab the archive from the
-[latest release](https://github.com/donjordano/CosmoBGRadiosPlayer/releases/latest), or in a terminal:
+For **x86_64 Pop!_OS / Ubuntu 24.04 or newer**:
 
 ```sh
-sudo apt install -y libxkbcommon0 gstreamer1.0-tools gstreamer1.0-plugins-good \
-  gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav pulseaudio-utils curl
-
-V=v0.1.0
-curl -LO https://github.com/donjordano/CosmoBGRadiosPlayer/releases/download/$V/cosmo-bg-radios-player-$V-x86_64-linux.tar.gz
-curl -LO https://github.com/donjordano/CosmoBGRadiosPlayer/releases/download/$V/SHA256SUMS
-sha256sum -c SHA256SUMS
-tar xzf cosmo-bg-radios-player-$V-x86_64-linux.tar.gz
-cd cosmo-bg-radios-player-$V-x86_64-linux
-
-install -Dm755 cosmo-bg-radios-player ~/.local/bin/cosmo-bg-radios-player
-sed "s|^Exec=.*|Exec=$HOME/.local/bin/cosmo-bg-radios-player|" io.github.CosmoBGRadiosPlayer.desktop \
-  > ~/.local/share/applications/io.github.CosmoBGRadiosPlayer.desktop
+curl -fsSL https://raw.githubusercontent.com/donjordano/CosmoBGRadiosPlayer/main/install.sh | bash
 ```
+
+[`install.sh`](install.sh) downloads the latest release, checks its checksum, installs any missing
+packages (it asks for your password only if something is missing), installs the applet to `~/.local/bin`,
+adds it to your top panel and reloads the panel. Run it again any time to update.
+
+Prefer to look before you run? `curl -fsSLO https://raw.githubusercontent.com/donjordano/CosmoBGRadiosPlayer/main/install.sh`, read it, then `bash install.sh`.
+You can also grab the archive by hand from the [latest release](https://github.com/donjordano/CosmoBGRadiosPlayer/releases/latest).
 
 ### B. Build from source
 
@@ -136,7 +130,7 @@ Settings are kept in `~/.config/cosmo-bg-radios-player/` as two one-line files, 
 
 ## 🔄 Update
 
-**Downloaded binary:** repeat [step A](#a-download-the-binary) with the new version, then run `pkill -x cosmic-panel`.
+**Installed with the script:** just run the [one-line install](#a-one-line-install-recommended) again.
 
 **From source:**
 
