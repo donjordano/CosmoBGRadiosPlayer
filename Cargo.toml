@@ -1,7 +1,9 @@
 [package]
-name = "cosmic-applet-radionova"
+name = "cosmo-bg-radios-player"
 version = "0.1.0"
 edition = "2024"
+license = "GPL-3.0-only"
+description = "Bulgarian radio in your COSMIC panel"
 
 [dependencies]
 libc = "0.2"

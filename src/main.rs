@@ -133,7 +133,7 @@ fn config_file(name: &str) -> Option<std::path::PathBuf> {
         .filter(|d| !d.is_empty())
         .map(Into::into)
         .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config")))?;
-    Some(base.join("cosmic-applet-radionova").join(name))
+    Some(base.join("cosmo-bg-radios-player").join(name))
 }
 
 fn read_config(name: &str) -> Option<String> {
@@ -173,7 +173,7 @@ fn fetch_now_playing(slug: &str) -> Option<Song> {
     s.set_read_timeout(Some(Duration::from_secs(4))).ok()?;
     write!(
         s,
-        "GET /aim/?radio={slug} HTTP/1.0\r\nHost: {META_HOST}\r\nUser-Agent: cosmic-applet-radionova\r\n\r\n"
+        "GET /aim/?radio={slug} HTTP/1.0\r\nHost: {META_HOST}\r\nUser-Agent: cosmo-bg-radios-player\r\n\r\n"
     )
     .ok()?;
     let mut buf = Vec::new();
@@ -223,7 +223,7 @@ impl cosmic::Application for Nova {
     type Executor = cosmic::executor::Default;
     type Flags = ();
     type Message = Message;
-    const APP_ID: &'static str = "com.github.radionova.CosmicApplet";
+    const APP_ID: &'static str = "io.github.CosmoBGRadiosPlayer";
 
     fn core(&self) -> &Core {
         &self.core

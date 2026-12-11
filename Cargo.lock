@@ -913,16 +913,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cosmic-applet-radionova"
-version = "0.1.0"
-dependencies = [
- "libc",
- "libcosmic",
- "serde_json",
- "tokio",
-]
-
-[[package]]
 name = "cosmic-client-toolkit"
 version = "0.2.0"
 source = "git+https://github.com/pop-os/cosmic-protocols#7410f60f26c711ee4b69e42453cb913fbfeb1922"
@@ -1114,6 +1104,16 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "cosmo-bg-radios-player"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "libcosmic",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

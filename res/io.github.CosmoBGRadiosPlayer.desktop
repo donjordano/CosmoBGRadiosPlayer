@@ -1,11 +1,11 @@
 [Desktop Entry]
-Name=Radio Nova
-Comment=Radio Nova live player in the panel
+Name=BG Radios
+Comment=Bulgarian radio stations in the panel
 Type=Application
-Exec=cosmic-applet-radionova
+Exec=cosmo-bg-radios-player
 Terminal=false
 Categories=COSMIC;
-Keywords=COSMIC;Applet;Radio;Nova;Music;
+Keywords=COSMIC;Applet;Radio;Bulgaria;Nova;Music;
 Icon=audio-x-generic-symbolic
 NoDisplay=true
 X-CosmicApplet=true
