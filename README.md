@@ -56,7 +56,32 @@ The stream addresses and song data are the same ones the stations' own websites 
 
 Tested on **Pop!_OS 24.04 with COSMIC** (Wayland). It should work on any distro running the COSMIC desktop.
 
-### 1. System packages
+Pick **A** (quick) or **B** (build it yourself), then [add it to the panel](#add-it-to-the-panel).
+
+### A. Download the binary
+
+For **x86_64 Pop!_OS / Ubuntu 24.04 or newer** (needs glibc 2.39+). Grab the archive from the
+[latest release](https://github.com/donjordano/CosmoBGRadiosPlayer/releases/latest), or in a terminal:
+
+```sh
+sudo apt install -y libxkbcommon0 gstreamer1.0-tools gstreamer1.0-plugins-good \
+  gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav pulseaudio-utils curl
+
+V=v0.1.0
+curl -LO https://github.com/donjordano/CosmoBGRadiosPlayer/releases/download/$V/cosmo-bg-radios-player-$V-x86_64-linux.tar.gz
+curl -LO https://github.com/donjordano/CosmoBGRadiosPlayer/releases/download/$V/SHA256SUMS
+sha256sum -c SHA256SUMS
+tar xzf cosmo-bg-radios-player-$V-x86_64-linux.tar.gz
+cd cosmo-bg-radios-player-$V-x86_64-linux
+
+install -Dm755 cosmo-bg-radios-player ~/.local/bin/cosmo-bg-radios-player
+sed "s|^Exec=.*|Exec=$HOME/.local/bin/cosmo-bg-radios-player|" io.github.CosmoBGRadiosPlayer.desktop \
+  > ~/.local/share/applications/io.github.CosmoBGRadiosPlayer.desktop
+```
+
+### B. Build from source
+
+#### 1. System packages
 
 ```sh
 sudo apt install -y build-essential pkg-config libxkbcommon-dev libwayland-dev \
@@ -67,14 +92,14 @@ sudo apt install -y build-essential pkg-config libxkbcommon-dev libwayland-dev \
 `pulseaudio-utils` provides `pactl`, which sets the volume and works fine on PipeWire.
 `gstreamer1.0-libav` decodes the AAC stations.
 
-### 2. Rust (1.93 or newer)
+#### 2. Rust (1.93 or newer)
 
 ```sh
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh   # skip if you already have rustup
 rustup update stable
 ```
 
-### 3. Build and install
+#### 3. Build and install
 
 ```sh
 git clone https://github.com/donjordano/CosmoBGRadiosPlayer.git
@@ -89,7 +114,7 @@ sed "s|^Exec=.*|Exec=$HOME/.local/bin/cosmo-bg-radios-player|" \
 
 The `.desktop` file gets an absolute path because the panel doesn't always have `~/.local/bin` in its `PATH`.
 
-### 4. Add it to the panel
+### Add it to the panel
 
 **Settings → Desktop → Panel → Applets → Add applet → BG Radios**
 
@@ -110,6 +135,10 @@ If it doesn't show up in the list, restart the panel with `pkill -x cosmic-panel
 Settings are kept in `~/.config/cosmo-bg-radios-player/` as two one-line files, `station` and `volume`.
 
 ## 🔄 Update
+
+**Downloaded binary:** repeat [step A](#a-download-the-binary) with the new version, then run `pkill -x cosmic-panel`.
+
+**From source:**
 
 ```sh
 git pull && cargo build --release
