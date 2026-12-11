@@ -14,6 +14,10 @@ radio stations (Radio Nova, Radio 1, BG Radio, Energy and more), showing the son
 ![GStreamer](https://img.shields.io/badge/audio-GStreamer-e81e63)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 
+<br>
+
+<img src="docs/screenshot.png" width="360" alt="The popup on Radio Nova: station dropdown with logo, LIVE badge, now playing, stop button and volume slider">
+
 </div>
 
 ---
@@ -158,7 +162,6 @@ Issues and pull requests are welcome. Ideas:
 
 - [ ] Media keys / MPRIS support
 - [ ] Choose stream quality
-- [ ] Screenshots for this README 🙂
 
 ## ⚖️ License
 
