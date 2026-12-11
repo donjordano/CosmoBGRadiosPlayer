@@ -142,7 +142,13 @@ pkill -x cosmic-panel   # reload the panel so it picks up the new binary
 
 ## 🗑️ Uninstall
 
-Remove it from the panel in Settings, then:
+```sh
+curl -fsSL https://raw.githubusercontent.com/donjordano/CosmoBGRadiosPlayer/main/install.sh | bash -s -- --uninstall
+```
+
+This removes the applet, its panel entry and its settings, and reloads the panel. System packages stay installed.
+
+Or by hand: remove it from the panel in Settings, then:
 
 ```sh
 rm ~/.local/bin/cosmo-bg-radios-player \

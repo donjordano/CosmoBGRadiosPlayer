@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installs the latest CosmoBGRadiosPlayer release for the current user and adds it to the COSMIC panel.
 # Usage: curl -fsSL https://raw.githubusercontent.com/donjordano/CosmoBGRadiosPlayer/main/install.sh | bash
+# Remove: curl -fsSL https://raw.githubusercontent.com/donjordano/CosmoBGRadiosPlayer/main/install.sh | bash -s -- --uninstall
 set -euo pipefail
 
 REPO="donjordano/CosmoBGRadiosPlayer"
@@ -14,6 +15,20 @@ DEPS=(libxkbcommon0 gstreamer1.0-tools gstreamer1.0-plugins-good gstreamer1.0-pl
 
 say() { printf '\033[1;35m📻 %s\033[0m\n' "$*"; }
 die() { printf '\033[1;31m✗ %s\033[0m\n' "$*" >&2; exit 1; }
+
+if [ "${1:-}" = --uninstall ]; then
+  rm -f "$BIN_DIR/$BIN" "$APPS_DIR/$APP_ID.desktop"
+  rm -rf "${XDG_CONFIG_HOME:-$HOME/.config}/$BIN"
+  if [ -f "$PANEL_CFG" ] && grep -q "\"$APP_ID\"" "$PANEL_CFG"; then
+    cp "$PANEL_CFG" "$PANEL_CFG.bak"
+    sed -i "/^ *\"$APP_ID\",\$/d" "$PANEL_CFG"
+  fi
+  pkill -x cosmic-panel 2>/dev/null || true
+  say "Uninstalled. System packages were left in place."
+  exit 0
+elif [ -n "${1:-}" ]; then
+  die "Unknown option '$1'. Usage: install.sh [--uninstall]"
+fi
 
 # The prebuilt binary targets x86_64 with glibc >= 2.39 (Ubuntu / Pop!_OS 24.04+).
 [ "$(uname -m)" = x86_64 ] || die "Prebuilt binary is x86_64 only. Build from source: https://github.com/$REPO#b-build-from-source"
