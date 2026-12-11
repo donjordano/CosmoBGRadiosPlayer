@@ -128,31 +128,33 @@ impl Drop for Nova {
     }
 }
 
-fn volume_file() -> Option<std::path::PathBuf> {
+fn config_file(name: &str) -> Option<std::path::PathBuf> {
     let base = std::env::var_os("XDG_CONFIG_HOME")
         .filter(|d| !d.is_empty())
         .map(Into::into)
         .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config")))?;
-    Some(base.join("cosmic-applet-radionova/volume"))
+    Some(base.join("cosmic-applet-radionova").join(name))
+}
+
+fn read_config(name: &str) -> Option<String> {
+    std::fs::read_to_string(config_file(name)?).ok()
+}
+
+fn write_config(name: &str, value: &str) {
+    let Some(f) = config_file(name) else { return };
+    if let Some(dir) = f.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(f, value);
 }
 
 fn parse_volume(s: &str) -> Option<f32> {
     s.trim().parse::<f32>().ok().filter(|v| v.is_finite()).map(|v| v.clamp(0.0, 100.0))
 }
 
-fn load_volume() -> f32 {
-    volume_file()
-        .and_then(|f| std::fs::read_to_string(f).ok())
-        .and_then(|s| parse_volume(&s))
-        .unwrap_or(70.0)
-}
-
-fn save_volume(v: f32) {
-    let Some(f) = volume_file() else { return };
-    if let Some(dir) = f.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    let _ = std::fs::write(f, format!("{}", v.round()));
+// Saved by slug, not index, so reordering STATIONS keeps the user's choice.
+fn parse_station(s: &str) -> Option<usize> {
+    STATIONS.iter().position(|st| st.slug == s.trim())
 }
 
 fn find_sink_input(pid: u32) -> Option<u64> {
@@ -232,19 +234,20 @@ impl cosmic::Application for Nova {
     }
 
     fn init(core: Core, _flags: ()) -> (Self, Task<Message>) {
+        let station = read_config("station").and_then(|s| parse_station(&s)).unwrap_or(0);
         let app = Nova {
             core,
             popup: None,
             player: None,
             sink_input: None,
-            station: 0,
-            volume: load_volume(),
-            artist: STATIONS[0].name.into(),
+            station,
+            volume: read_config("volume").and_then(|s| parse_volume(&s)).unwrap_or(70.0),
+            artist: STATIONS[station].name.into(),
             title: String::new(),
             art_url: None,
             art: None,
         };
-        (app, fetch(0))
+        (app, fetch(station))
     }
 
     fn on_close_requested(&self, id: Id) -> Option<Message> {
@@ -273,7 +276,7 @@ impl cosmic::Application for Nova {
                 self.volume = v;
                 self.apply_volume();
             }
-            Message::SaveVolume => save_volume(self.volume),
+            Message::SaveVolume => write_config("volume", &format!("{}", self.volume.round())),
             Message::Watchdog => {
                 // gst-launch exits on stream errors/EOS: reconnect.
                 if let Some(child) = self.player.as_mut() {
@@ -288,6 +291,7 @@ impl cosmic::Application for Nova {
             Message::Fetch => return fetch(self.station),
             Message::Station(i) if i != self.station && i < STATIONS.len() => {
                 self.station = i;
+                write_config("station", STATIONS[i].slug);
                 self.artist = STATIONS[i].name.into();
                 self.title.clear();
                 self.art = None;
@@ -539,5 +543,13 @@ mod tests {
         assert_eq!(parse_volume("250"), Some(100.0));
         assert_eq!(parse_volume("NaN"), None);
         assert_eq!(parse_volume(""), None);
+    }
+
+    #[test]
+    fn parses_saved_station() {
+        assert_eq!(parse_station("radionova\n"), Some(0));
+        assert_eq!(parse_station("novanews"), Some(8));
+        assert_eq!(parse_station("gone"), None);
+        assert_eq!(parse_station(""), None);
     }
 }
