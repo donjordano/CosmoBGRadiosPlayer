@@ -1,0 +1,13 @@
+[Desktop Entry]
+Name=Radio Nova
+Comment=Radio Nova live player in the panel
+Type=Application
+Exec=cosmic-applet-radionova
+Terminal=false
+Categories=COSMIC;
+Keywords=COSMIC;Applet;Radio;Nova;Music;
+Icon=audio-x-generic-symbolic
+NoDisplay=true
+X-CosmicApplet=true
+X-CosmicHoverPopup=Auto
+X-HostWaylandDisplay=true
