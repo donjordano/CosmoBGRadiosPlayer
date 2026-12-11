@@ -32,6 +32,7 @@ radio stations (Radio Nova, Radio 1, BG Radio, Energy and more), showing the son
 - 🔴 **LIVE badge**, plus a panel icon that changes while it plays.
 - 🔊 **Volume slider** that changes only this stream's volume, not your system volume.
 - 💾 **Remembers** your last station and volume.
+- 🖥️🖥️ **Works across monitors:** the applet on every screen shows the same stream, station and volume, and only one stream ever plays.
 - 🔁 **Reconnects by itself** if the stream drops.
 - 🧹 **No leftover audio:** if the applet crashes, the player stops too.
 - 🪶 **Light:** a single ~20 MB binary that uses the GStreamer already on your system.
@@ -168,6 +169,7 @@ rm -r ~/.config/cosmo-bg-radios-player
 - **Playback:** each stream runs in a `gst-launch-1.0 playbin` child process, so there are no GStreamer dev headers to install. A check every 3 seconds restarts it if it exits.
 - **Volume:** the slider is applied to this one stream's PulseAudio/PipeWire volume. The starting volume is passed to `playbin` using the same curve, so the two always match.
 - **Now playing:** the station's song data is fetched over plain HTTP (the HTTPS version has a broken certificate chain, and the stations' sites use HTTP too). Album covers are fetched with `curl`, and only `http(s)` addresses are accepted.
+- **Multiple monitors:** the panel starts one applet process per monitor. They share one player through `player.pid` in the settings folder, which each copy checks once a second. Station and volume are shared through the same folder.
 - **Everything lives in one file,** [`src/main.rs`](src/main.rs).
 
 ### Develop

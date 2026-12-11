@@ -46,8 +46,9 @@ fn main() -> cosmic::iced::Result {
 pub struct Nova {
     core: Core,
     popup: Option<Id>,
-    player: Option<Child>,
-    sink_input: Option<u64>,
+    player: Option<Child>, // set only in the instance that spawned the stream
+    playing: bool,         // true if any instance's stream is running
+    sink_input: Option<(u32, u64)>, // (player pid, pactl sink-input index)
     station: usize,
     volume: f32,
     artist: String,
@@ -64,8 +65,7 @@ pub enum Message {
     Surface(cosmic::surface::Action<Message>),
     Toggle,
     Volume(f32),
-    SaveVolume,
-    Watchdog,
+    Sync,
     Fetch,
     Station(usize),
     NowPlaying(usize, Option<Song>),
@@ -74,7 +74,9 @@ pub enum Message {
 }
 
 impl Nova {
+    /// Stops whatever is playing, in this instance or another one, then starts our stream.
     fn start(&mut self) {
+        self.stop_all();
         // pulsesink maps playbin's linear volume to the stream volume; pactl % is cubic.
         let vol = (self.volume / 100.0).powi(3);
         let mut cmd = Command::new("gst-launch-1.0");
@@ -89,9 +91,12 @@ impl Nova {
                 Ok(())
             });
         }
-        self.sink_input = None;
         match cmd.spawn() {
-            Ok(child) => self.player = Some(child),
+            Ok(child) => {
+                write_config(PID_FILE, &child.id().to_string());
+                self.player = Some(child);
+                self.playing = true;
+            }
             Err(e) => {
                 self.artist = "Playback failed".into();
                 self.title = format!("gst-launch-1.0: {e}");
@@ -99,20 +104,36 @@ impl Nova {
         }
     }
 
-    fn stop(&mut self) {
+    /// Stops the shared stream, whichever instance owns it.
+    fn stop_all(&mut self) {
+        // Remove the pid file before killing, so the owner sees a deliberate stop, not a dropout.
+        let pid = shared_pid();
+        remove_config(PID_FILE);
+        if let Some(pid) = pid {
+            unsafe { libc::kill(pid as i32, libc::SIGTERM) };
+        }
         if let Some(mut child) = self.player.take() {
             let _ = child.kill();
             let _ = child.wait();
         }
+        self.playing = false;
         self.sink_input = None;
     }
 
+    fn show_station(&mut self, i: usize) {
+        self.station = i;
+        self.artist = STATIONS[i].name.into();
+        self.title.clear();
+        self.art = None;
+        self.art_url = None;
+    }
+
     fn apply_volume(&mut self) {
-        let Some(pid) = self.player.as_ref().map(Child::id) else { return };
-        if self.sink_input.is_none() {
-            self.sink_input = find_sink_input(pid);
+        let Some(pid) = shared_pid() else { return };
+        if self.sink_input.map(|(p, _)| p) != Some(pid) {
+            self.sink_input = find_sink_input(pid).map(|idx| (pid, idx));
         }
-        if let Some(idx) = self.sink_input {
+        if let Some((_, idx)) = self.sink_input {
             let _ = Command::new("pactl")
                 .args(["set-sink-input-volume", &idx.to_string(), &format!("{}%", self.volume.round())])
                 .stdout(Stdio::null())
@@ -124,7 +145,31 @@ impl Nova {
 
 impl Drop for Nova {
     fn drop(&mut self) {
-        self.stop();
+        if self.player.is_some() {
+            self.stop_all();
+        }
+    }
+}
+
+// The panel runs one applet process per monitor; they share one player through this pid file.
+const PID_FILE: &str = "player.pid";
+
+fn shared_pid() -> Option<u32> {
+    let pid = read_config(PID_FILE)?.trim().parse().ok()?;
+    // Guards against a stale file after a crash or reboot, and against pid reuse.
+    let comm = std::fs::read_to_string(format!("/proc/{pid}/comm")).ok()?;
+    (comm.trim() == "gst-launch-1.0").then_some(pid)
+}
+
+/// Kills this applet's copies on the other monitors (same executable, other pid).
+fn kill_other_instances() {
+    let Ok(me) = std::env::current_exe() else { return };
+    let Ok(procs) = std::fs::read_dir("/proc") else { return };
+    for p in procs.flatten() {
+        let Some(pid) = p.file_name().to_str().and_then(|n| n.parse::<i32>().ok()) else { continue };
+        if pid as u32 != std::process::id() && std::fs::read_link(p.path().join("exe")).ok().as_ref() == Some(&me) {
+            unsafe { libc::kill(pid, libc::SIGTERM) };
+        }
     }
 }
 
@@ -138,6 +183,12 @@ fn config_file(name: &str) -> Option<std::path::PathBuf> {
 
 fn read_config(name: &str) -> Option<String> {
     std::fs::read_to_string(config_file(name)?).ok()
+}
+
+fn remove_config(name: &str) {
+    if let Some(f) = config_file(name) {
+        let _ = std::fs::remove_file(f);
+    }
 }
 
 fn write_config(name: &str, value: &str) {
@@ -239,6 +290,7 @@ impl cosmic::Application for Nova {
             core,
             popup: None,
             player: None,
+            playing: shared_pid().is_some(),
             sink_input: None,
             station,
             volume: read_config("volume").and_then(|s| parse_volume(&s)).unwrap_or(70.0),
@@ -265,8 +317,8 @@ impl cosmic::Application for Nova {
                 return cosmic::task::batch([cosmic::task::message(cosmic::Action::Surface(a)), fetch(self.station)]);
             }
             Message::Toggle => {
-                if self.player.is_some() {
-                    self.stop();
+                if self.playing {
+                    self.stop_all();
                 } else {
                     self.start();
                     return fetch(self.station);
@@ -274,30 +326,46 @@ impl cosmic::Application for Nova {
             }
             Message::Volume(v) => {
                 self.volume = v;
+                write_config("volume", &format!("{}", v.round())); // other monitors pick it up on Sync
                 self.apply_volume();
             }
-            Message::SaveVolume => write_config("volume", &format!("{}", self.volume.round())),
-            Message::Watchdog => {
-                // gst-launch exits on stream errors/EOS: reconnect.
+            Message::Sync => {
+                // Our own stream ended: reconnect if it's still the shared one (a dropout),
+                // otherwise another instance stopped or replaced it.
                 if let Some(child) = self.player.as_mut() {
                     if !matches!(child.try_wait(), Ok(None)) {
-                        self.stop();
-                        self.start();
-                    } else if self.sink_input.is_none() {
-                        self.apply_volume(); // catches volume changes made while buffering
+                        let ours = read_config(PID_FILE).is_some_and(|p| p.trim() == child.id().to_string());
+                        self.player = None;
+                        if ours {
+                            self.start();
+                        }
                     }
+                }
+                let was_playing = self.playing;
+                self.playing = shared_pid().is_some();
+                if self.playing && self.sink_input.is_none() {
+                    self.apply_volume(); // catches volume changes made while buffering
+                }
+                if let Some(v) = read_config("volume").and_then(|s| parse_volume(&s)) {
+                    if (v - self.volume).abs() >= 0.5 {
+                        self.volume = v;
+                    }
+                }
+                if let Some(i) = read_config("station").and_then(|s| parse_station(&s)) {
+                    if i != self.station {
+                        self.show_station(i);
+                        return fetch(i);
+                    }
+                }
+                if self.playing && !was_playing {
+                    return fetch(self.station);
                 }
             }
             Message::Fetch => return fetch(self.station),
             Message::Station(i) if i != self.station && i < STATIONS.len() => {
-                self.station = i;
                 write_config("station", STATIONS[i].slug);
-                self.artist = STATIONS[i].name.into();
-                self.title.clear();
-                self.art = None;
-                self.art_url = None;
-                if self.player.is_some() {
-                    self.stop();
+                self.show_station(i);
+                if self.playing {
                     self.start();
                 }
                 return fetch(i);
@@ -322,7 +390,8 @@ impl cosmic::Application for Nova {
                 }
             }
             Message::Quit => {
-                self.stop();
+                self.stop_all();
+                kill_other_instances();
                 std::process::exit(0);
             }
         }
@@ -330,17 +399,15 @@ impl cosmic::Application for Nova {
     }
 
     fn subscription(&self) -> Subscription<Message> {
-        if self.player.is_none() {
-            return Subscription::none();
+        let sync = time::every(Duration::from_secs(1)).map(|_| Message::Sync);
+        if !self.playing {
+            return sync;
         }
-        Subscription::batch([
-            time::every(Duration::from_secs(3)).map(|_| Message::Watchdog),
-            time::every(Duration::from_secs(20)).map(|_| Message::Fetch),
-        ])
+        Subscription::batch([sync, time::every(Duration::from_secs(20)).map(|_| Message::Fetch)])
     }
 
     fn view(&self) -> Element<'_, Message> {
-        let playing = self.player.is_some();
+        let playing = self.playing;
         let have_popup = self.popup;
         let btn = self
             .core
@@ -419,7 +486,7 @@ fn brand_button(radius: f32) -> theme::Button {
 }
 
 fn popup_view(state: &Nova) -> Element<'_, Message> {
-    let playing = state.player.is_some();
+    let playing = state.playing;
 
     let badge: Element<'_, Message> = if playing {
         widget::container(text::caption_heading("●  LIVE"))
@@ -488,7 +555,7 @@ fn popup_view(state: &Nova) -> Element<'_, Message> {
     };
     let volume = widget::Row::new()
         .push(icon::from_name(vol_icon).size(16).icon())
-        .push(widget::slider(0.0..=100.0, state.volume, Message::Volume).on_release(Message::SaveVolume))
+        .push(widget::slider(0.0..=100.0, state.volume, Message::Volume))
         .push(text::caption(format!("{:>3.0}%", state.volume)))
         .spacing(12)
         .align_y(Alignment::Center);
