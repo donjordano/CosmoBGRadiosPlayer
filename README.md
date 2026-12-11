@@ -17,6 +17,8 @@ radio stations (Radio Nova, Radio 1, BG Radio, Energy and more), showing the son
 <br>
 
 <img src="docs/screenshot.png" width="360" alt="The popup on Radio Nova: station dropdown with logo, LIVE badge, now playing, stop button and volume slider">
+&nbsp;&nbsp;
+<img src="docs/stations.png" width="360" alt="The station dropdown open, listing all nine stations with their logos">
 
 </div>
 
