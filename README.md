@@ -162,6 +162,6 @@ Issues and pull requests are welcome. Ideas:
 
 ## ⚖️ License
 
-[GPL-3.0](LICENSE) © z3r0
+[GPL-3.0](LICENSE) © [donjordano](https://github.com/donjordano)
 
 The station names, logos and streams belong to their owners. They're included only so you can recognize each station; this project is not affiliated with Radio Nova or its sister stations.
